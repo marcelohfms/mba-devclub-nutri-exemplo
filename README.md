@@ -17,21 +17,47 @@ Você só precisa de um navegador moderno (Chrome, Firefox, Safari, Edge — qua
    ```
 2. Dê duplo clique no arquivo `index.html`. O navegador abre direto.
 
-### Opção 2: via terminal (macOS / Linux)
+### Opção 2: via terminal
 
+**macOS:**
 ```bash
-open index.html      # macOS
-xdg-open index.html  # Linux
+open index.html
+```
+
+**Linux:**
+```bash
+xdg-open index.html
+```
+
+**Windows (PowerShell):**
+```powershell
+Invoke-Item index.html
+# ou simplesmente:
+.\index.html
+```
+
+**Windows (cmd.exe):**
+```cmd
+start index.html
 ```
 
 ### Opção 3: servidor local (opcional)
 
 Se preferir servir via HTTP (alguns navegadores reclamam de `file://` com módulos):
 
+**macOS / Linux:**
 ```bash
 python3 -m http.server 8000
 # depois acesse http://localhost:8000
 ```
+
+**Windows (PowerShell ou cmd.exe):**
+```powershell
+python -m http.server 8000
+# depois acesse http://localhost:8000
+```
+
+> Se o comando `python` não for reconhecido no Windows, instale o Python pela Microsoft Store ou em [python.org](https://www.python.org/downloads/). Alternativa: `py -m http.server 8000`.
 
 Não é necessário pra esse projeto — `file://` funciona porque tudo carrega via CDN.
 
