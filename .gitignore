@@ -1,0 +1,12 @@
+# Superpowers (visual companion / brainstorm artifacts)
+.superpowers/
+
+# Claude Code local config
+.claude/
+
+# OS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriDemo</title>
+
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Fraunces (serif) + Inter (sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Alpine.js via CDN -->
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #fafaf7;
+      --surface: #ffffff;
+      --border: #e7e5e4;
+      --primary: #166534;
+      --primary-soft: #f0fdf4;
+      --accent: #d97706;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --bar-prot: #166534;
+      --bar-carb: #d97706;
+      --bar-gord: #78716c;
+    }
+    html, body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; }
+    .serif-italic { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; }
+    .btn-primary {
+      background: var(--primary); color: white; padding: 8px 16px; border-radius: 6px;
+      font-weight: 500; transition: opacity 0.15s ease;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-ghost {
+      background: white; color: var(--primary); padding: 6px 12px;
+      border: 1px solid var(--primary); border-radius: 6px; font-weight: 500;
+      transition: background 0.15s ease;
+    }
+    .btn-ghost:hover { background: var(--primary-soft); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px;
+    }
+    .card-active { border-color: var(--primary); background: var(--primary-soft); }
+    .input {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; background: white; font-size: 14px;
+    }
+    .input:focus { outline: 2px solid var(--primary); outline-offset: -1px; border-color: transparent; }
+    .badge {
+      display: inline-block; padding: 2px 8px; background: #f5f5f4;
+      color: var(--text-muted); border-radius: 4px; font-size: 12px; font-weight: 500;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .transition-all { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="max-w-6xl mx-auto p-6">
+    <header class="mb-6">
+      <h1 class="text-3xl serif-italic" style="color: var(--primary)">NutriDemo</h1>
+      <p class="text-sm" style="color: var(--text-muted)">Cadastre alimentos, monte refeições, veja calorias e macros em tempo real.</p>
+    </header>
+
+    <div x-data="nutriApp()" x-init="init()">
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- COLUNA ESQUERDA: Alimentos -->
+        <section>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-2xl serif-italic" style="color: var(--primary)">Alimentos</h2>
+            <button class="btn-primary text-sm" @click="abrirFormNovo()" x-show="!showAlimentoForm">+ Novo alimento</button>
+          </div>
+
+          <!-- Form de cadastro/edição inline -->
+          <div x-show="showAlimentoForm" class="card mb-3" x-transition>
+            <h3 class="font-semibold mb-2" x-text="editingAlimentoId ? 'Editar alimento' : 'Novo alimento'"></h3>
+            <div class="space-y-2">
+              <input class="input" type="text" placeholder="Nome (ex: Frango grelhado)" x-model="novoAlimento.nome" />
+              <div class="grid grid-cols-4 gap-2">
+                <input class="input" type="number" min="0" step="0.1" placeholder="kcal/100g" x-model="novoAlimento.kcal" />
+                <input class="input" type="number" min="0" step="0.1" placeholder="Prot g" x-model="novoAlimento.prot" />
+                <input class="input" type="number" min="0" step="0.1" placeholder="Carb g" x-model="novoAlimento.carb" />
+                <input class="input" type="number" min="0" step="0.1" placeholder="Gord g" x-model="novoAlimento.gord" />
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button class="btn-primary text-sm" @click="salvarAlimento()" :disabled="!novoAlimento.nome.trim()">Salvar</button>
+                <button class="btn-ghost text-sm" @click="cancelarForm()">Cancelar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+            <template x-for="alimento in alimentos" :key="alimento.id">
+              <div class="card flex items-start justify-between gap-3">
+                <div class="flex-1 min-w-0">
+                  <div class="font-semibold" x-text="alimento.nome"></div>
+                  <div class="text-sm mt-1" style="color: var(--text-muted)">
+                    <span x-text="alimento.kcal"></span> kcal
+                    <span class="ml-1 badge">por 100g</span>
+                  </div>
+                  <div class="text-xs mt-1" style="color: var(--text-muted)">
+                    P: <span x-text="alimento.prot"></span>g •
+                    C: <span x-text="alimento.carb"></span>g •
+                    G: <span x-text="alimento.gord"></span>g
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1 shrink-0">
+                  <button class="text-xs px-2 py-1 rounded hover:bg-stone-100" style="color: var(--text-muted)" @click="editarAlimento(alimento.id)">editar</button>
+                  <button class="text-xs px-2 py-1 rounded hover:bg-stone-100" style="color: var(--text-muted)" @click="deletarAlimento(alimento.id)">deletar</button>
+                </div>
+              </div>
+            </template>
+            <template x-if="alimentos.length === 0">
+              <p class="text-sm italic" style="color: var(--text-muted)">Nenhum alimento cadastrado ainda.</p>
+            </template>
+          </div>
+        </section>
+
+        <!-- COLUNA DIREITA: Construtor de refeição -->
+        <section>
+          <h2 class="text-2xl serif-italic mb-3" style="color: var(--primary)">Nova refeição</h2>
+          <div class="card space-y-4">
+
+            <input class="input" type="text" placeholder="Nome da refeição (ex: Almoço básico)" x-model="nomeRefeicao" />
+
+            <!-- Seletor de item -->
+            <div class="grid grid-cols-[1fr,100px,auto] gap-2 items-center">
+              <select class="input" x-model="alimentoSelecionadoId">
+                <option value="">Selecione um alimento...</option>
+                <template x-for="alimento in alimentos" :key="alimento.id">
+                  <option :value="alimento.id" x-text="alimento.nome"></option>
+                </template>
+              </select>
+              <input class="input" type="number" min="0" step="1" placeholder="gramas" x-model="quantidadeNova" />
+              <button class="btn-primary text-sm" @click="adicionarItemRefeicao()" :disabled="!alimentoSelecionadoId || !(Number(quantidadeNova) > 0)">+</button>
+            </div>
+
+            <!-- Lista de itens da refeição -->
+            <div x-show="itensRefeicao.length > 0" class="space-y-1.5">
+              <h3 class="text-sm font-semibold" style="color: var(--text-muted)">Itens</h3>
+              <template x-for="(item, idx) in itensRefeicao" :key="idx">
+                <div class="flex items-center justify-between py-1.5 px-3 rounded" style="background: #fafaf7">
+                  <div class="text-sm">
+                    <span x-text="nomeAlimento(item.alimentoId)"></span>
+                    <span style="color: var(--text-muted)" x-text="`${item.quantidade_g}g`"></span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-sm font-semibold" x-text="`${kcalItem(item).toFixed(0)} kcal`"></span>
+                    <button class="text-sm" style="color: var(--text-muted)" @click="removerItemRefeicao(idx)">×</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <p x-show="itensRefeicao.length === 0" class="text-sm italic" style="color: var(--text-muted)">
+              Selecione um alimento e quantidade pra começar.
+            </p>
+
+            <!-- Bloco de totais -->
+            <div x-show="itensRefeicao.length > 0" class="pt-3 border-t" style="border-color: var(--border)">
+              <div class="flex items-baseline gap-2 mb-3">
+                <span class="text-4xl font-bold serif-italic" style="color: var(--primary)" x-text="totalKcal().toFixed(0)"></span>
+                <span class="text-lg" style="color: var(--text-muted)">kcal</span>
+              </div>
+
+              <div class="space-y-2">
+                <!-- Proteína -->
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span>Proteína <span style="color: var(--text-muted)" x-text="`${totalMacro('prot').toFixed(1)}g`"></span></span>
+                    <span class="font-medium" x-text="`${pctMacro('prot').toFixed(0)}%`"></span>
+                  </div>
+                  <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--border)">
+                    <div class="h-full rounded-full transition-all duration-300" :style="`width: ${pctMacro('prot')}%; background: var(--bar-prot)`"></div>
+                  </div>
+                </div>
+                <!-- Carboidrato -->
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span>Carboidrato <span style="color: var(--text-muted)" x-text="`${totalMacro('carb').toFixed(1)}g`"></span></span>
+                    <span class="font-medium" x-text="`${pctMacro('carb').toFixed(0)}%`"></span>
+                  </div>
+                  <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--border)">
+                    <div class="h-full rounded-full transition-all duration-300" :style="`width: ${pctMacro('carb')}%; background: var(--bar-carb)`"></div>
+                  </div>
+                </div>
+                <!-- Gordura -->
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span>Gordura <span style="color: var(--text-muted)" x-text="`${totalMacro('gord').toFixed(1)}g`"></span></span>
+                    <span class="font-medium" x-text="`${pctMacro('gord').toFixed(0)}%`"></span>
+                  </div>
+                  <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--border)">
+                    <div class="h-full rounded-full transition-all duration-300" :style="`width: ${pctMacro('gord')}%; background: var(--bar-gord)`"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Botão Salvar refeição -->
+            <div class="pt-2 flex gap-2">
+              <button class="btn-primary"
+                      @click="salvarRefeicao()"
+                      :disabled="!nomeRefeicao.trim() || itensRefeicao.length === 0">
+                <span x-text="editingRefeicaoId ? 'Atualizar refeição' : 'Salvar refeição'"></span>
+              </button>
+              <button class="btn-ghost" @click="limparBuilder()" x-show="itensRefeicao.length > 0 || nomeRefeicao">
+                Limpar
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+
+      <!-- TOTAL ACUMULADO: soma de todas as refeições salvas -->
+      <section x-show="refeicoes.length > 0" class="mt-8">
+        <h2 class="text-2xl serif-italic mb-3" style="color: var(--primary)">Total das refeições salvas</h2>
+        <div class="card">
+          <div class="flex flex-col sm:flex-row items-center gap-6">
+
+            <!-- Donut SVG -->
+            <div class="relative shrink-0">
+              <svg viewBox="0 0 120 120" class="w-44 h-44" style="transform: rotate(-90deg)">
+                <!-- Track (anel de fundo) -->
+                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="14" />
+                <!-- Proteína -->
+                <circle cx="60" cy="60" r="50" fill="none" pathLength="100"
+                        stroke="var(--bar-prot)" stroke-width="14"
+                        :stroke-dasharray="`${pctGeralMacro('prot')} 100`"
+                        stroke-dashoffset="0"
+                        class="transition-all duration-300" />
+                <!-- Carboidrato -->
+                <circle cx="60" cy="60" r="50" fill="none" pathLength="100"
+                        stroke="var(--bar-carb)" stroke-width="14"
+                        :stroke-dasharray="`${pctGeralMacro('carb')} 100`"
+                        :stroke-dashoffset="-pctGeralMacro('prot')"
+                        class="transition-all duration-300" />
+                <!-- Gordura -->
+                <circle cx="60" cy="60" r="50" fill="none" pathLength="100"
+                        stroke="var(--bar-gord)" stroke-width="14"
+                        :stroke-dasharray="`${pctGeralMacro('gord')} 100`"
+                        :stroke-dashoffset="-(pctGeralMacro('prot') + pctGeralMacro('carb'))"
+                        class="transition-all duration-300" />
+              </svg>
+              <!-- Label central -->
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                <span class="text-2xl font-bold serif-italic" style="color: var(--primary)" x-text="totalGeralKcal().toFixed(0)"></span>
+                <span class="text-xs" style="color: var(--text-muted)">kcal totais</span>
+              </div>
+            </div>
+
+            <!-- Stats à direita -->
+            <div class="flex-1 w-full space-y-3">
+              <p class="text-sm" style="color: var(--text-muted)">
+                Soma de <span x-text="refeicoes.length"></span> refeição(ões) salva(s).
+                <span class="block text-xs mt-0.5">% calórica de cada macro (regra 4/4/9 kcal/g)</span>
+              </p>
+              <div class="space-y-2">
+                <!-- Proteína -->
+                <div class="flex items-center gap-3">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background: var(--bar-prot)"></span>
+                  <span class="flex-1">Proteína</span>
+                  <span style="color: var(--text-muted)" x-text="`${totalGeralMacro('prot').toFixed(1)}g`"></span>
+                  <span class="font-semibold w-12 text-right" x-text="`${pctGeralMacro('prot').toFixed(0)}%`"></span>
+                </div>
+                <!-- Carboidrato -->
+                <div class="flex items-center gap-3">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background: var(--bar-carb)"></span>
+                  <span class="flex-1">Carboidrato</span>
+                  <span style="color: var(--text-muted)" x-text="`${totalGeralMacro('carb').toFixed(1)}g`"></span>
+                  <span class="font-semibold w-12 text-right" x-text="`${pctGeralMacro('carb').toFixed(0)}%`"></span>
+                </div>
+                <!-- Gordura -->
+                <div class="flex items-center gap-3">
+                  <span class="w-3 h-3 rounded-full shrink-0" style="background: var(--bar-gord)"></span>
+                  <span class="flex-1">Gordura</span>
+                  <span style="color: var(--text-muted)" x-text="`${totalGeralMacro('gord').toFixed(1)}g`"></span>
+                  <span class="font-semibold w-12 text-right" x-text="`${pctGeralMacro('gord').toFixed(0)}%`"></span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- RODAPÉ: Refeições salvas -->
+      <section class="mt-8">
+        <h2 class="text-2xl serif-italic mb-3" style="color: var(--primary)">Refeições salvas</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <template x-for="ref in refeicoes" :key="ref.id">
+            <div class="card">
+              <div class="font-semibold" x-text="ref.nome"></div>
+              <div class="text-sm mt-1" style="color: var(--text-muted)">
+                <span x-text="kcalRefeicao(ref).toFixed(0)"></span> kcal •
+                <span x-text="ref.itens.length"></span> item(ns)
+              </div>
+              <div class="flex gap-2 mt-2 pt-2 border-t" style="border-color: var(--border)">
+                <button class="text-xs px-2 py-1 rounded hover:bg-stone-100" style="color: var(--text-muted)" @click="editarRefeicao(ref.id)">editar</button>
+                <button class="text-xs px-2 py-1 rounded hover:bg-stone-100" style="color: var(--text-muted)" @click="deletarRefeicao(ref.id)">deletar</button>
+              </div>
+            </div>
+          </template>
+          <template x-if="refeicoes.length === 0">
+            <p class="text-sm italic" style="color: var(--text-muted)">Nenhuma refeição salva.</p>
+          </template>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const ALIMENTOS_INICIAIS = [
+      { id: "a1",  nome: "Arroz cozido",         kcal: 130, prot: 2.7,  carb: 28.2, gord: 0.3 },
+      { id: "a2",  nome: "Feijão carioca",       kcal: 76,  prot: 4.8,  carb: 13.6, gord: 0.5 },
+      { id: "a3",  nome: "Frango grelhado",      kcal: 165, prot: 31.0, carb: 0.0,  gord: 3.6 },
+      { id: "a4",  nome: "Ovo cozido",           kcal: 155, prot: 13.0, carb: 1.1,  gord: 11.0 },
+      { id: "a5",  nome: "Pão francês",          kcal: 300, prot: 8.0,  carb: 58.6, gord: 3.1 },
+      { id: "a6",  nome: "Banana nanica",        kcal: 92,  prot: 1.4,  carb: 23.8, gord: 0.1 },
+      { id: "a7",  nome: "Maçã",                 kcal: 56,  prot: 0.3,  carb: 15.2, gord: 0.0 },
+      { id: "a8",  nome: "Leite integral",       kcal: 61,  prot: 2.9,  carb: 4.3,  gord: 3.5 },
+      { id: "a9",  nome: "Queijo mussarela",     kcal: 280, prot: 22.0, carb: 3.0,  gord: 20.0 },
+      { id: "a10", nome: "Carne moída magra",    kcal: 215, prot: 26.5, carb: 0.0,  gord: 11.9 },
+      { id: "a11", nome: "Batata cozida",        kcal: 52,  prot: 1.2,  carb: 11.9, gord: 0.0 },
+      { id: "a12", nome: "Batata-doce cozida",   kcal: 77,  prot: 0.6,  carb: 18.4, gord: 0.1 },
+      { id: "a13", nome: "Macarrão cozido",      kcal: 102, prot: 3.4,  carb: 19.9, gord: 1.3 },
+      { id: "a14", nome: "Tomate",               kcal: 15,  prot: 1.1,  carb: 3.1,  gord: 0.2 },
+      { id: "a15", nome: "Alface americana",     kcal: 11,  prot: 0.8,  carb: 1.7,  gord: 0.2 },
+      { id: "a16", nome: "Brócolis cozido",      kcal: 25,  prot: 2.1,  carb: 4.0,  gord: 0.4 },
+      { id: "a17", nome: "Aveia em flocos",      kcal: 394, prot: 13.9, carb: 67.0, gord: 8.5 },
+      { id: "a18", nome: "Iogurte natural",      kcal: 51,  prot: 4.1,  carb: 4.7,  gord: 1.5 },
+      { id: "a19", nome: "Atum em água",         kcal: 116, prot: 25.5, carb: 0.0,  gord: 0.8 },
+      { id: "a20", nome: "Azeite de oliva",      kcal: 884, prot: 0.0,  carb: 0.0,  gord: 100.0 }
+    ];
+
+    function nutriApp() {
+      return {
+        alimentos: [],
+        refeicoes: [],
+
+        // Form de cadastro/edição de alimento
+        showAlimentoForm: false,
+        editingAlimentoId: null,
+        novoAlimento: { nome: '', kcal: '', prot: '', carb: '', gord: '' },
+
+        // Builder de refeição
+        editingRefeicaoId: null,
+        nomeRefeicao: '',
+        itensRefeicao: [],
+        alimentoSelecionadoId: '',
+        quantidadeNova: '',
+
+        init() {
+          try {
+            const raw = localStorage.getItem('nutri_alimentos');
+            this.alimentos = raw ? JSON.parse(raw) : [...ALIMENTOS_INICIAIS];
+          } catch (e) {
+            console.warn('localStorage corrompido, usando seed:', e);
+            this.alimentos = [...ALIMENTOS_INICIAIS];
+          }
+          try {
+            const raw = localStorage.getItem('nutri_refeicoes');
+            this.refeicoes = raw ? JSON.parse(raw) : [];
+          } catch (e) {
+            console.warn('localStorage corrompido (refeições):', e);
+            this.refeicoes = [];
+          }
+          this.$watch('alimentos', v => localStorage.setItem('nutri_alimentos', JSON.stringify(v)), { deep: true });
+          this.$watch('refeicoes',  v => localStorage.setItem('nutri_refeicoes',  JSON.stringify(v)), { deep: true });
+        },
+
+        // ===== Alimentos: cadastrar / editar / deletar =====
+        abrirFormNovo() {
+          this.editingAlimentoId = null;
+          this.novoAlimento = { nome: '', kcal: '', prot: '', carb: '', gord: '' };
+          this.showAlimentoForm = true;
+        },
+
+        cancelarForm() {
+          this.showAlimentoForm = false;
+          this.editingAlimentoId = null;
+        },
+
+        salvarAlimento() {
+          const a = this.novoAlimento;
+          if (!a.nome.trim()) return;
+          const novo = {
+            id: this.editingAlimentoId || ('a' + Date.now()),
+            nome: a.nome.trim(),
+            kcal: Number(a.kcal) || 0,
+            prot: Number(a.prot) || 0,
+            carb: Number(a.carb) || 0,
+            gord: Number(a.gord) || 0
+          };
+          if (this.editingAlimentoId) {
+            const i = this.alimentos.findIndex(x => x.id === this.editingAlimentoId);
+            if (i !== -1) this.alimentos.splice(i, 1, novo);
+          } else {
+            this.alimentos.unshift(novo);
+          }
+          this.cancelarForm();
+        },
+
+        editarAlimento(id) {
+          const a = this.alimentos.find(x => x.id === id);
+          if (!a) return;
+          this.editingAlimentoId = id;
+          this.novoAlimento = {
+            nome: a.nome, kcal: a.kcal, prot: a.prot, carb: a.carb, gord: a.gord
+          };
+          this.showAlimentoForm = true;
+        },
+
+        refeicoesQueUsam(alimentoId) {
+          return this.refeicoes.filter(r => r.itens.some(i => i.alimentoId === alimentoId));
+        },
+
+        deletarAlimento(id) {
+          const emUso = this.refeicoesQueUsam(id);
+          if (emUso.length > 0) {
+            alert(`Não dá pra remover: esse alimento está em ${emUso.length} refeição(ões):\n\n${emUso.map(r => '• ' + r.nome).join('\n')}\n\nRemova de lá primeiro.`);
+            return;
+          }
+          const a = this.alimentos.find(x => x.id === id);
+          if (!confirm(`Remover "${a?.nome}"?`)) return;
+          this.alimentos = this.alimentos.filter(x => x.id !== id);
+        },
+
+        // ===== Refeição: builder =====
+        adicionarItemRefeicao() {
+          const q = Number(this.quantidadeNova);
+          if (!this.alimentoSelecionadoId || !(q > 0)) return;
+          this.itensRefeicao.push({
+            alimentoId: this.alimentoSelecionadoId,
+            quantidade_g: q
+          });
+          this.alimentoSelecionadoId = '';
+          this.quantidadeNova = '';
+        },
+
+        removerItemRefeicao(index) {
+          this.itensRefeicao.splice(index, 1);
+        },
+
+        nomeAlimento(id) {
+          const a = this.alimentos.find(x => x.id === id);
+          return a ? a.nome : '(removido)';
+        },
+
+        kcalItem(item) {
+          const a = this.alimentos.find(x => x.id === item.alimentoId);
+          if (!a) return 0;
+          return (a.kcal * item.quantidade_g) / 100;
+        },
+
+        // ===== Cálculos =====
+        totalKcal() {
+          return this.itensRefeicao.reduce((s, item) => s + this.kcalItem(item), 0);
+        },
+
+        totalMacro(macro) {
+          return this.itensRefeicao.reduce((s, item) => {
+            const a = this.alimentos.find(x => x.id === item.alimentoId);
+            if (!a) return s;
+            return s + (a[macro] * item.quantidade_g) / 100;
+          }, 0);
+        },
+
+        pctMacro(macro) {
+          const prot = this.totalMacro('prot') * 4;
+          const carb = this.totalMacro('carb') * 4;
+          const gord = this.totalMacro('gord') * 9;
+          const total = prot + carb + gord;
+          if (total === 0) return 0;
+          const val = macro === 'prot' ? prot : macro === 'carb' ? carb : gord;
+          return (val / total) * 100;
+        },
+
+        // ===== Refeição: salvar / editar / deletar =====
+        salvarRefeicao() {
+          if (!this.nomeRefeicao.trim() || this.itensRefeicao.length === 0) return;
+          const nova = {
+            id: this.editingRefeicaoId || ('r' + Date.now()),
+            nome: this.nomeRefeicao.trim(),
+            itens: this.itensRefeicao.map(i => ({ ...i }))
+          };
+          if (this.editingRefeicaoId) {
+            const i = this.refeicoes.findIndex(x => x.id === this.editingRefeicaoId);
+            if (i !== -1) this.refeicoes.splice(i, 1, nova);
+          } else {
+            this.refeicoes.unshift(nova);
+          }
+          this.limparBuilder();
+        },
+
+        limparBuilder() {
+          this.editingRefeicaoId = null;
+          this.nomeRefeicao = '';
+          this.itensRefeicao = [];
+          this.alimentoSelecionadoId = '';
+          this.quantidadeNova = '';
+        },
+
+        kcalRefeicao(ref) {
+          return ref.itens.reduce((s, item) => {
+            const a = this.alimentos.find(x => x.id === item.alimentoId);
+            return a ? s + (a.kcal * item.quantidade_g) / 100 : s;
+          }, 0);
+        },
+
+        // ===== Total acumulado (todas as refeições salvas) =====
+        totalGeralKcal() {
+          return this.refeicoes.reduce((s, r) => s + this.kcalRefeicao(r), 0);
+        },
+
+        totalGeralMacro(macro) {
+          return this.refeicoes.reduce((s, r) => {
+            return s + r.itens.reduce((ss, item) => {
+              const a = this.alimentos.find(x => x.id === item.alimentoId);
+              if (!a) return ss;
+              return ss + (a[macro] * item.quantidade_g) / 100;
+            }, 0);
+          }, 0);
+        },
+
+        pctGeralMacro(macro) {
+          const prot = this.totalGeralMacro('prot') * 4;
+          const carb = this.totalGeralMacro('carb') * 4;
+          const gord = this.totalGeralMacro('gord') * 9;
+          const total = prot + carb + gord;
+          if (total === 0) return 0;
+          const val = macro === 'prot' ? prot : macro === 'carb' ? carb : gord;
+          return (val / total) * 100;
+        },
+
+        editarRefeicao(id) {
+          const r = this.refeicoes.find(x => x.id === id);
+          if (!r) return;
+          this.editingRefeicaoId = id;
+          this.nomeRefeicao = r.nome;
+          this.itensRefeicao = r.itens.map(i => ({ ...i }));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        deletarRefeicao(id) {
+          const r = this.refeicoes.find(x => x.id === id);
+          if (!confirm(`Remover refeição "${r?.nome}"?`)) return;
+          this.refeicoes = this.refeicoes.filter(x => x.id !== id);
+        }
+      };
+    }
+  </script>
+</body>
+</html>
